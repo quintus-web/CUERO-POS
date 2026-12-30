@@ -1,0 +1,142 @@
+from rest_framework import serializers
+from accounts.models import User
+from products.models import Category, Supplier, Product
+from inventory.models import StockMovement
+from sales.models import Sale, SaleItem, SaleReturn
+from printing.models import PrintService, PrintJob
+from purchasing.models import PurchaseOrder, PurchaseItem
+from expenses.models import Expense
+from audit.models import AuditLog
+from customers.models import Customer
+from core.models import SystemSetting
+
+
+class CustomerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Customer
+        fields = "__all__"
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "username", "first_name", "last_name", "role", "phone", "email", "is_active", "is_staff"]
+        read_only_fields = ["id"]
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = "__all__"
+
+
+class SupplierSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Supplier
+        fields = "__all__"
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source="category.name", read_only=True)
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True)
+
+    class Meta:
+        model = Product
+        fields = "__all__"
+
+
+class StockMovementSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    created_by_name = serializers.CharField(source="created_by.username", read_only=True)
+
+    class Meta:
+        model = StockMovement
+        fields = "__all__"
+
+
+class SaleItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+
+    class Meta:
+        model = SaleItem
+        fields = ["id", "product", "product_name", "quantity", "unit_price", "total"]
+
+
+class SaleSerializer(serializers.ModelSerializer):
+    items = SaleItemSerializer(many=True, read_only=True)
+    cashier_name = serializers.CharField(source="cashier.username", read_only=True)
+
+    class Meta:
+        model = Sale
+        fields = "__all__"
+
+
+class SaleCreateSerializer(serializers.ModelSerializer):
+    items = SaleItemSerializer(many=True)
+
+    class Meta:
+        model = Sale
+        fields = ["id", "offline_id", "cashier", "customer_name", "customer_phone", "subtotal", "discount",
+                  "total", "payment_method", "cash_amount", "mpesa_amount", "mpesa_reference", "is_synced", "items"]
+
+    def create(self, validated_data):
+        items_data = validated_data.pop("items")
+        sale = Sale.objects.create(**validated_data)
+        for item in items_data:
+            SaleItem.objects.create(sale=sale, **item)
+        return sale
+
+
+class SaleReturnSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SaleReturn
+        fields = "__all__"
+
+
+class PrintServiceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PrintService
+        fields = "__all__"
+
+
+class PrintJobSerializer(serializers.ModelSerializer):
+    service_name = serializers.CharField(source="service.name", read_only=True)
+    cashier_name = serializers.CharField(source="cashier.username", read_only=True)
+
+    class Meta:
+        model = PrintJob
+        fields = "__all__"
+
+
+class PurchaseOrderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PurchaseOrder
+        fields = "__all__"
+
+
+class PurchaseItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PurchaseItem
+        fields = "__all__"
+
+
+class ExpenseSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source="created_by.username", read_only=True)
+
+    class Meta:
+        model = Expense
+        fields = "__all__"
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source="user.username", read_only=True)
+
+    class Meta:
+        model = AuditLog
+        fields = "__all__"
+
+
+class SystemSettingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SystemSetting
+        fields = "__all__"
