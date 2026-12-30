@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import POS from "./pages/POS";
 import Products from "./pages/Products";
 import Inventory from "./pages/Inventory";
+import StockAdjustments from "./pages/StockAdjustments";
 import Reports from "./pages/Reports";
 import Expenses from "./pages/Expenses";
 import Printing from "./pages/Printing";
@@ -26,6 +27,7 @@ function Layout({ children }: { children: React.ReactNode }) {
     { to: "/pos", label: "POS", icon: ShoppingCart },
     { to: "/products", label: "Products", icon: Package },
     { to: "/inventory", label: "Inventory", icon: Package },
+    { to: "/stock-adjustments", label: "Adjustments", icon: Package },
     { to: "/printing", label: "Printing", icon: Package },
     { to: "/expenses", label: "Expenses", icon: Package },
     { to: "/purchasing", label: "Purchasing", icon: Package },
@@ -83,6 +85,7 @@ export default function App() {
             <Route path="/pos" element={<POS />} />
             <Route path="/products" element={<Products />} />
             <Route path="/inventory" element={<Inventory />} />
+            <Route path="/stock-adjustments" element={<StockAdjustments />} />
             <Route path="/printing" element={<Printing />} />
             <Route path="/expenses" element={<Expenses />} />
             <Route path="/purchasing" element={<Purchasing />} />

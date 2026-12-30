@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API = axios.create({ baseURL: "/api" });
+const API = axios.create({ baseURL: import.meta.env.VITE_API_URL || "/api" });
 
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
@@ -8,7 +8,16 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
-export { API };
+API.interceptors.response.use(
+  (r) => r,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem("token");
+      window.location.href = "/login";
+    }
+    return Promise.reject(err);
+  }
+);
 export default API;
 
 export type Product = {

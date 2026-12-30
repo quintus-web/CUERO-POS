@@ -48,8 +48,8 @@ export default function POS() {
     };
     if (navigator.onLine) {
       try {
-        await api.createSale(payload);
-        toast.success("Sale completed");
+        const res = await api.createSale(payload);
+        toast.success(`Sale completed. Ref: ${res.transaction_id}`);
         setCart([]); setCash(""); setMpesa(""); setRef(""); setCustomer(""); setDiscount("0");
         qc.invalidateQueries({ queryKey: ["summary"] });
       } catch (e: any) {

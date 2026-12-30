@@ -1,12 +1,16 @@
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from django.http import JsonResponse
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+def health(request):
+    return JsonResponse({"status": "ok"})
 
 from api.views import (UserViewSet, CategoryViewSet, SupplierViewSet, ProductViewSet, StockMovementViewSet,
                    SaleViewSet, SaleReturnViewSet, PrintServiceViewSet, PrintJobViewSet,
                    PurchaseOrderViewSet, PurchaseItemViewSet, ExpenseViewSet, AuditLogViewSet,
-                   SystemSettingViewSet, ReportViewSet, CustomerViewSet)
+                   SystemSettingViewSet, ReportViewSet, CustomerViewSet, StockAdjustmentViewSet)
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
@@ -24,8 +28,10 @@ router.register(r"expenses", ExpenseViewSet, basename="expense")
 router.register(r"audit-logs", AuditLogViewSet, basename="auditlog")
 router.register(r"customers", CustomerViewSet, basename="customer")
 router.register(r"settings", SystemSettingViewSet, basename="systemsetting")
+router.register(r"stock-adjustments", StockAdjustmentViewSet, basename="stockadjustment")
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("admin/", admin.site.urls),
     path("api/", include(router.urls)),
     path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),

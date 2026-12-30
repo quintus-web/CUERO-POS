@@ -15,3 +15,18 @@ class StockMovement(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class StockAdjustment(models.Model):
+    ADJUSTMENT_TYPES = [("increase", "Increase"), ("decrease", "Decrease")]
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="adjustments")
+    adjustment_type = models.CharField(max_length=10, choices=ADJUSTMENT_TYPES)
+    quantity = models.IntegerField()
+    reason = models.CharField(max_length=200)
+    previous_quantity = models.IntegerField()
+    resulting_quantity = models.IntegerField()
+    adjusted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

@@ -8,7 +8,7 @@ from rest_framework import filters
 
 from accounts.models import User
 from products.models import Category, Supplier, Product
-from inventory.models import StockMovement
+from inventory.models import StockMovement, StockAdjustment
 from sales.models import Sale, SaleItem, SaleReturn
 from printing.models import PrintService, PrintJob
 from purchasing.models import PurchaseOrder, PurchaseItem
@@ -18,7 +18,7 @@ from customers.models import Customer
 from core.models import SystemSetting
 
 from api.serializers import (UserSerializer, CategorySerializer, SupplierSerializer, ProductSerializer, CustomerSerializer,
-                            StockMovementSerializer, SaleSerializer, SaleCreateSerializer, SaleReturnSerializer,
+                            StockMovementSerializer, StockAdjustmentSerializer, SaleSerializer, SaleCreateSerializer, SaleReturnSerializer,
                             PrintServiceSerializer, PrintJobSerializer, PurchaseOrderSerializer, PurchaseItemSerializer,
                             ExpenseSerializer, AuditLogSerializer, SystemSettingSerializer)
 from api.permissions import RolePermission
@@ -81,6 +81,11 @@ class SaleViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        offline_id = request.data.get("offline_id")
+        if offline_id:
+            existing = Sale.objects.filter(offline_id=offline_id).first()
+            if existing:
+                return Response({"detail": "Duplicate transaction already synced.", "id": existing.id}, status=status.HTTP_409_CONFLICT)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         items = serializer.validated_data.pop("items")
@@ -178,6 +183,9 @@ class ExpenseViewSet(viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     filterset_fields = ["category"]
 
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.select_related("user").all()
@@ -190,6 +198,47 @@ class CustomerViewSet(viewsets.ModelViewSet):
     serializer_class = CustomerSerializer
     permission_classes = [RolePermission]
     filterset_fields = []
+
+
+class StockAdjustmentViewSet(viewsets.ModelViewSet):
+    queryset = StockAdjustment.objects.select_related("product", "adjusted_by").all()
+    serializer_class = StockAdjustmentSerializer
+    permission_classes = [RolePermission]
+    filterset_fields = ["product", "adjustment_type"]
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_destroy", "destroy"):
+            from rest_framework.permissions import IsAuthenticated
+            # only manager/admin
+            class MgrPerm(RolePermission):
+                def has_permission(self, request, view):
+                    return super().has_permission(request, view) and (request.user.role in ("manager", "admin") or request.user.is_staff)
+            return [MgrPerm()]
+        return [RolePermission()]
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        product = Product.objects.select_for_update().get(pk=data["product"])
+        adj_type = data["adjustment_type"]
+        qty = int(data["quantity"])
+        reason = data["reason"]
+        if qty <= 0:
+            return Response({"detail": "quantity must be positive"}, status=400)
+        prev = product.quantity
+        if adj_type == "increase":
+            new_qty = prev + qty
+        else:
+            new_qty = prev - qty
+            if new_qty < 0:
+                return Response({"detail": "Cannot reduce below zero"}, status=400)
+        product.quantity = new_qty
+        product.save()
+        adj = StockAdjustment.objects.create(product=product, adjustment_type=adj_type, quantity=qty, reason=reason,
+                                             previous_quantity=prev, resulting_quantity=new_qty, adjusted_by=request.user)
+        StockMovement.objects.create(product=product, movement_type="adjustment", quantity=qty if adj_type=="increase" else -qty,
+                                     reference=str(adj.id), created_by=request.user, note=reason)
+        return Response(StockAdjustmentSerializer(adj).data, status=201)
 
 
 class SystemSettingViewSet(viewsets.ModelViewSet):

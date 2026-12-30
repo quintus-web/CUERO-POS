@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from accounts.models import User
 from products.models import Category, Supplier, Product
-from inventory.models import StockMovement
+from inventory.models import StockMovement, StockAdjustment
 from sales.models import Sale, SaleItem, SaleReturn
 from printing.models import PrintService, PrintJob
 from purchasing.models import PurchaseOrder, PurchaseItem
@@ -54,6 +54,15 @@ class StockMovementSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class StockAdjustmentSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    adjusted_by_name = serializers.CharField(source="adjusted_by.username", read_only=True)
+
+    class Meta:
+        model = StockAdjustment
+        fields = "__all__"
+
+
 class SaleItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
 
@@ -102,6 +111,7 @@ class PrintServiceSerializer(serializers.ModelSerializer):
 class PrintJobSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source="service.name", read_only=True)
     cashier_name = serializers.CharField(source="cashier.username", read_only=True)
+    cashier = serializers.PrimaryKeyRelatedField(read_only=True)
 
     class Meta:
         model = PrintJob
@@ -121,6 +131,7 @@ class PurchaseItemSerializer(serializers.ModelSerializer):
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
+    created_by = serializers.PrimaryKeyRelatedField(read_only=True)
     created_by_name = serializers.CharField(source="created_by.username", read_only=True)
 
     class Meta:
