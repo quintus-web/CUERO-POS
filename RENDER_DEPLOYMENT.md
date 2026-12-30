@@ -6,6 +6,9 @@
 3. Static site: jirani-pay-frontend
 
 ## Backend env vars
+- DJANGO_SUPERUSER_USERNAME (e.g. admin)
+- DJANGO_SUPERUSER_PASSWORD (choose secure)
+- DJANGO_SUPERUSER_EMAIL (optional)
 - DEBUG=False
 - SECRET_KEY (generated)
 - ALLOWED_HOSTS=.onrender.com
