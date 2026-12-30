@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
@@ -73,7 +73,14 @@ function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const token = localStorage.getItem("token");
+  const [token, setToken] = useState(localStorage.getItem("token"));
+  useEffect(() => {
+    const sync = () => setToken(localStorage.getItem("token"));
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  // allow login to update token without storage event
+  (window as any).__setToken = setToken;
   return (
     <QueryClientProvider client={qc}>
       <BrowserRouter>

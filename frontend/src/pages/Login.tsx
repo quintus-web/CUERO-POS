@@ -13,9 +13,10 @@ export default function Login() {
       const r = await api.login({ username: u, password: p });
       localStorage.setItem("token", r.access);
       localStorage.setItem("user", JSON.stringify({ username: u }));
+      (window as any).__setToken?.(r.access);
       nav("/");
     } catch (e: any) {
-      setErr("Invalid credentials");
+      setErr(e.response?.data?.detail || "Invalid credentials or server error");
     }
   }
   return (
