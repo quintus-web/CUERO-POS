@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from uuid import uuid4
 
 
 class Category(models.Model):
@@ -26,7 +27,7 @@ class Supplier(models.Model):
 class Product(models.Model):
     UNIT_CHOICES = [("pcs", "Pieces"), ("ream", "Ream"), ("box", "Box"), ("kg", "Kg"), ("litre", "Litre")]
     name = models.CharField(max_length=200)
-    sku = models.CharField(max_length=50, unique=True)
+    sku = models.CharField(max_length=50, unique=True, blank=True)
     barcode = models.CharField(max_length=50, blank=True, db_index=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     supplier = models.ForeignKey(Supplier, on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
@@ -44,3 +45,28 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        if self.sku:
+            return super().save(*args, **kwargs)
+
+        # First reserve a distinct row key, then derive the readable SKU from
+        # that key. This avoids collisions when two products are created at once.
+        if self.pk:
+            prefix = f"JP-{self.pk:06d}"
+            candidate = prefix
+            suffix = 1
+            while Product.objects.exclude(pk=self.pk).filter(sku=candidate).exists():
+                suffix += 1
+                candidate = f"{prefix}-{suffix}"
+            self.sku = candidate
+            return super().save(*args, **kwargs)
+
+        self.sku = f"JP-PENDING-{uuid4().hex}"
+        super().save(*args, **kwargs)
+        self.sku = f"JP-{self.pk:06d}"
+        suffix = 1
+        while Product.objects.exclude(pk=self.pk).filter(sku=self.sku).exists():
+            suffix += 1
+            self.sku = f"JP-{self.pk:06d}-{suffix}"
+        super().save(update_fields=["sku"])

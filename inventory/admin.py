@@ -1,9 +1,10 @@
 from django.contrib import admin
 from .models import StockAdjustment, StockMovement
+from audit.admin_mixins import AuditedAdminMixin
 
 
 @admin.register(StockMovement)
-class StockMovementAdmin(admin.ModelAdmin):
+class StockMovementAdmin(AuditedAdminMixin, admin.ModelAdmin):
     list_display = ("created_at", "product", "movement_type", "quantity", "reference", "created_by")
     list_filter = ("movement_type", "created_at")
     search_fields = ("product__name", "product__sku", "reference", "note")
@@ -12,7 +13,7 @@ class StockMovementAdmin(admin.ModelAdmin):
 
 
 @admin.register(StockAdjustment)
-class StockAdjustmentAdmin(admin.ModelAdmin):
+class StockAdjustmentAdmin(AuditedAdminMixin, admin.ModelAdmin):
     list_display = ("created_at", "product", "adjustment_type", "quantity", "adjusted_by")
     list_filter = ("adjustment_type", "created_at")
     search_fields = ("product__name", "product__sku", "reason")

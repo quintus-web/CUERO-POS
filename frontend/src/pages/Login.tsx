@@ -12,7 +12,8 @@ export default function Login() {
     try {
       const r = await api.login({ username: u, password: p });
       localStorage.setItem("token", r.access);
-      localStorage.setItem("user", JSON.stringify({ username: u }));
+      const currentUser = await api.currentUser();
+      localStorage.setItem("user", JSON.stringify(currentUser));
       (window as any).__setToken?.(r.access);
       nav("/");
     } catch (e: any) {

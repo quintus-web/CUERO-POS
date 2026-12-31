@@ -22,6 +22,8 @@ const qc = new QueryClient();
 function Layout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
+  let role = "cashier";
+  try { role = JSON.parse(localStorage.getItem("user") || "{}").role || "cashier"; } catch { /* use cashier-safe navigation */ }
   const nav = [
     { to: "/", label: "Dashboard", icon: Home },
     { to: "/pos", label: "POS", icon: ShoppingCart },
@@ -35,7 +37,11 @@ function Layout({ children }: { children: React.ReactNode }) {
     { to: "/reports", label: "Reports", icon: BarChart3 },
     { to: "/users", label: "Users", icon: Package },
     { to: "/settings", label: "Settings", icon: Settings },
-  ];
+  ].filter((item) => {
+    if (role === "admin") return true;
+    if (role === "manager") return item.to !== "/users" && item.to !== "/settings";
+    return ["/", "/pos", "/products", "/printing", "/customers"].includes(item.to);
+  });
   return (
     <div className="flex min-h-screen bg-slate-100 text-slate-900">
       <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white transform transition-transform md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"} md:static md:translate-x-0`}>
@@ -74,6 +80,8 @@ function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem("token"));
+  let currentRole = "cashier";
+  try { currentRole = JSON.parse(localStorage.getItem("user") || "{}").role || "cashier"; } catch { /* use cashier-safe routes */ }
   useEffect(() => {
     const sync = () => setToken(localStorage.getItem("token"));
     window.addEventListener("storage", sync);
@@ -98,8 +106,8 @@ export default function App() {
             <Route path="/purchasing" element={<Purchasing />} />
             <Route path="/customers" element={<Customers />} />
             <Route path="/reports" element={<Reports />} />
-            <Route path="/users" element={<Users />} />
-            <Route path="/settings" element={<SettingsPage />} />
+            {currentRole === "admin" && <Route path="/users" element={<Users />} />}
+            {currentRole === "admin" && <Route path="/settings" element={<SettingsPage />} />}
             <Route path="*" element={<Navigate to="/" />} />
           </Routes></Layout> : <Navigate to="/login" />} />
         </Routes>

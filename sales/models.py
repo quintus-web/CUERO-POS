@@ -33,6 +33,7 @@ class SaleItem(models.Model):
     product_name = models.CharField(max_length=200)
     quantity = models.IntegerField()
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     total = models.DecimalField(max_digits=12, decimal_places=2)
 
 

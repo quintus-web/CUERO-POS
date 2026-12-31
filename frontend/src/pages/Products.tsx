@@ -9,6 +9,8 @@ export default function Products() {
   const { data, isLoading, isError } = useQuery({ queryKey: ["products", q], queryFn: () => api.products({ search: q }) });
   const { data: cats, isLoading: catsLoading, isError: catsError } = useQuery({ queryKey: ["categories"], queryFn: api.categories });
   const [saving, setSaving] = useState(false);
+  let role = "cashier";
+  try { role = JSON.parse(localStorage.getItem("user") || "{}").role || "cashier"; } catch { /* safest default is cashier */ }
   const [form, setForm] = useState({ name: "", sku: "", barcode: "", category: "", cost_price: "", selling_price: "", quantity: "0", reorder_level: "5", unit: "pcs" });
 
   async function save(e: any) {
@@ -27,23 +29,23 @@ export default function Products() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl">Products</h1>
-      <div className="card">
+      {(role === "admin" || role === "manager") && <div className="card">
         <h2 className="text-lg mb-3">Add Product</h2>
         <form onSubmit={save} className="grid md:grid-cols-4 gap-3">
           <input className="input" placeholder="Name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required />
-          <input className="input" placeholder="SKU" value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})} required />
-          <input className="input" placeholder="Barcode" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} />
-          <select className="input" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>
+          <input className="input" placeholder="SKU (generated if blank)" value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})} />
+          <input className="input" placeholder="Barcode (optional)" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} />
+          <select className="input" value={form.category} onChange={e=>setForm({...form,category:e.target.value})} required>
             <option value="">{catsLoading ? "Loading categories…" : catsError ? "Categories unavailable" : "Category"}</option>
             {(cats?.results || cats || []).map((c:any) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <input className="input" placeholder="Cost" type="number" value={form.cost_price} onChange={e=>setForm({...form,cost_price:e.target.value})} required />
           <input className="input" placeholder="Selling" type="number" value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})} required />
-          <input className="input" placeholder="Qty" type="number" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})} />
+          <input className="input" placeholder="Opening quantity" type="number" min="0" step="1" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})} required />
           <input className="input" placeholder="Reorder" type="number" value={form.reorder_level} onChange={e=>setForm({...form,reorder_level:e.target.value})} />
           <button className="btn-primary" type="submit" disabled={saving || catsLoading || catsError || !(cats?.results || cats || []).length}>{saving ? "Saving…" : "Add product"}</button>
         </form>
-      </div>
+      </div>}
       <div className="card">
         <input className="input mb-3" placeholder="Search products" value={q} onChange={e=>setQ(e.target.value)} />
         <div className="overflow-x-auto">

@@ -48,5 +48,7 @@ export const api = {
   users: () => API.get("/users/").then(r => r.data),
   createUser: (data: any) => API.post("/users/", data).then(r => r.data),
   login: (data: any) => API.post("/auth/token/", data).then(r => r.data),
+  currentUser: () => API.get("/auth/me/").then(r => r.data),
+  dailyPdf: (date: string) => API.get("/reports/daily-pdf/", { params: { date }, responseType: "blob" }).then(r => r.data),
   settings: () => API.get("/settings/").then(r => r.data),
 };

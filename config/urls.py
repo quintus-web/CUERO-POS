@@ -3,6 +3,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from django.http import JsonResponse
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from api.views import CurrentUserView
 
 def health(request):
     return JsonResponse({"status": "ok"})
@@ -35,7 +36,9 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include(router.urls)),
     path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("api/auth/me/", CurrentUserView.as_view(), name="current-user"),
     path("api/reports/summary/", ReportViewSet.as_view({"get": "summary"}), name="reports-summary"),
     path("api/reports/sales-by-day/", ReportViewSet.as_view({"get": "sales_by_day"}), name="reports-sales-by-day"),
     path("api/reports/pnl/", ReportViewSet.as_view({"get": "pnl"}), name="reports-pnl"),
+    path("api/reports/daily-pdf/", ReportViewSet.as_view({"get": "daily_pdf"}), name="reports-daily-pdf"),
 ]

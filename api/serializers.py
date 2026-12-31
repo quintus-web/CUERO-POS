@@ -43,6 +43,18 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = "__all__"
+        extra_kwargs = {
+            "sku": {"required": False, "allow_blank": True},
+            "barcode": {"required": False, "allow_blank": True},
+            "quantity": {"required": True},
+            "reorder_level": {"required": False},
+        }
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:
+            fields["quantity"].read_only = True
+        return fields
 
     def validate_quantity(self, value):
         if value < 0:
@@ -85,7 +97,8 @@ class SaleItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SaleItem
-        fields = ["id", "product", "product_name", "quantity", "unit_price", "total"]
+        fields = ["id", "product", "product_name", "quantity", "unit_price", "unit_cost", "total"]
+        read_only_fields = ["unit_cost"]
 
 
 class SaleSerializer(serializers.ModelSerializer):
@@ -96,6 +109,14 @@ class SaleSerializer(serializers.ModelSerializer):
         model = Sale
         fields = "__all__"
 
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["status"].read_only = True
+        return fields
+
+    def validate(self, attrs):
+        return validate_sale_tender(attrs, self.instance)
+
 
 class SaleCreateSerializer(serializers.ModelSerializer):
     items = SaleItemSerializer(many=True)
@@ -105,12 +126,34 @@ class SaleCreateSerializer(serializers.ModelSerializer):
         fields = ["id", "offline_id", "cashier", "customer_name", "customer_phone", "subtotal", "discount",
                   "total", "payment_method", "cash_amount", "mpesa_amount", "mpesa_reference", "is_synced", "items"]
 
+    def validate(self, attrs):
+        return validate_sale_tender(attrs)
+
     def create(self, validated_data):
         items_data = validated_data.pop("items")
         sale = Sale.objects.create(**validated_data)
         for item in items_data:
+            item.setdefault("unit_cost", item["product"].cost_price)
             SaleItem.objects.create(sale=sale, **item)
         return sale
+
+
+def validate_sale_tender(attrs, instance=None):
+    total = attrs.get("total", getattr(instance, "total", 0))
+    cash = attrs.get("cash_amount", getattr(instance, "cash_amount", 0))
+    mpesa = attrs.get("mpesa_amount", getattr(instance, "mpesa_amount", 0))
+    method = attrs.get("payment_method", getattr(instance, "payment_method", ""))
+    if total < 0 or cash < 0 or mpesa < 0:
+        raise serializers.ValidationError("Sale and payment amounts cannot be negative.")
+    if cash + mpesa != total:
+        raise serializers.ValidationError({"payment": "Cash and M-Pesa amounts must add up to the sale total."})
+    if method == "cash" and (cash != total or mpesa != 0):
+        raise serializers.ValidationError({"payment": "A cash sale must be fully paid in cash."})
+    if method == "mpesa" and (mpesa != total or cash != 0):
+        raise serializers.ValidationError({"payment": "An M-Pesa sale must be fully paid by M-Pesa."})
+    if method == "split" and (cash <= 0 or mpesa <= 0):
+        raise serializers.ValidationError({"payment": "A split sale must include cash and M-Pesa amounts."})
+    return attrs
 
 
 class SaleReturnSerializer(serializers.ModelSerializer):
@@ -140,11 +183,25 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         model = PurchaseOrder
         fields = "__all__"
 
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:
+            fields["status"].read_only = True
+            fields["total_cost"].read_only = True
+            fields["received_at"].read_only = True
+        return fields
+
 
 class PurchaseItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = PurchaseItem
         fields = "__all__"
+
+    def validate(self, attrs):
+        po = attrs.get("purchase_order", getattr(self.instance, "purchase_order", None))
+        if po and po.status != "draft":
+            raise serializers.ValidationError("Items on a received or cancelled purchase cannot be changed.")
+        return attrs
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
