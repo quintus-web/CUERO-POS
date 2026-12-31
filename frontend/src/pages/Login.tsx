@@ -14,6 +14,7 @@ export default function Login() {
       localStorage.setItem("token", r.access);
       const currentUser = await api.currentUser();
       localStorage.setItem("user", JSON.stringify(currentUser));
+      (window as any).__setUserRole?.(String(currentUser.role || "cashier").toLowerCase());
       (window as any).__setToken?.(r.access);
       nav("/");
     } catch (e: any) {

@@ -13,6 +13,8 @@ class RolePermission(permissions.BasePermission):
             if request.user.role == "manager":
                 return basename not in ("user", "auditlog", "systemsetting")
             if request.user.role == "cashier":
+                if action == "summary":
+                    return True
                 return basename in ("sale", "salereturn", "product", "category", "printservice", "customer")
             return False
 

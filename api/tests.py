@@ -54,6 +54,17 @@ class ProductRegistrationAndCorrectionTests(TestCase):
         self.assertEqual(first.data["reorder_level"], 5)
         self.assertEqual(StockMovement.objects.filter(reference=f"OPENING-{first.data['sku']}").count(), 1)
 
+    def test_each_role_gets_expected_identity_and_product_create_access(self):
+        superadmin = User.objects.create_superuser(username="root-admin", password="safe-test-pass", email="root@example.test")
+        self.assertEqual(self.client_for(superadmin).get("/api/auth/me/").data["role"], "admin")
+        self.assertEqual(self.client_for(self.manager).get("/api/auth/me/").data["role"], "manager")
+        self.assertEqual(self.client_for(self.cashier).get("/api/auth/me/").data["role"], "cashier")
+        self.assertEqual(self.client_for(self.cashier).get("/api/reports/summary/").status_code, 200)
+
+        self.assertEqual(self.client_for(self.admin).post("/api/products/", self.create_payload(name="Admin item"), format="json").status_code, 201)
+        self.assertEqual(self.client_for(self.manager).post("/api/products/", self.create_payload(name="Manager item"), format="json").status_code, 201)
+        self.assertEqual(self.client_for(self.cashier).post("/api/products/", self.create_payload(name="Cashier item"), format="json").status_code, 403)
+
     def test_only_admin_can_edit_product_and_reason_is_required_and_audited(self):
         product = Product.objects.create(name="Pencil", sku="PENCIL-01", category=self.category,
             cost_price=Decimal("2"), selling_price=Decimal("4"), quantity=20)

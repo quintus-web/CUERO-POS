@@ -31,7 +31,10 @@ class CurrentUserView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(UserSerializer(request.user).data)
+        data = UserSerializer(request.user).data
+        if request.user.is_superuser:
+            data["role"] = "admin"
+        return Response(data)
 
 
 class AuditedModelViewSet(viewsets.ModelViewSet):
