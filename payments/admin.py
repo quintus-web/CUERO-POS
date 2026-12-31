@@ -1,3 +1,1 @@
-from django.contrib import admin
-
-# Register your models here.
+# No models are defined in the payments app.

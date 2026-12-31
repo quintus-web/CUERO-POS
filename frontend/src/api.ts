@@ -30,6 +30,7 @@ export type Sale = { id: number; transaction_id: string; offline_id: string | nu
 export const api = {
   products: (params?: any) => API.get("/products/", { params }).then(r => r.data),
   product: (id: number) => API.get(`/products/${id}/`).then(r => r.data),
+  createProduct: (data: any) => API.post("/products/", data).then(r => r.data),
   categories: () => API.get("/categories/").then(r => r.data),
   suppliers: () => API.get("/suppliers/").then(r => r.data),
   customers: () => API.get("/customers/").then(r => r.data),

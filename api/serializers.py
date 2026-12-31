@@ -44,6 +44,23 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = "__all__"
 
+    def validate_quantity(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Opening stock cannot be negative.")
+        return value
+
+    def validate_reorder_level(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Reorder level cannot be negative.")
+        return value
+
+    def validate(self, attrs):
+        for field in ("cost_price", "selling_price"):
+            value = attrs.get(field, getattr(self.instance, field, None))
+            if value is not None and value < 0:
+                raise serializers.ValidationError({field: "Price cannot be negative."})
+        return attrs
+
 
 class StockMovementSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)

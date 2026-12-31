@@ -9,7 +9,8 @@ class Command(BaseCommand):
     help = "Seed default data"
 
     def handle(self, *args, **options):
-        cats = ["Exercise Books", "Pens", "Pencils", "Photocopy Paper", "Ink Cartridges", "Binding Covers", "Lamination Pouches"]
+        cats = ["Exercise Books", "Pens & Pencils", "Paper & Files", "Books & Novels",
+                "Printing & Photocopying", "Art & Craft", "Office Stationery", "School Supplies", "Other"]
         for c in cats:
             Category.objects.get_or_create(name=c)
         sup, _ = Supplier.objects.get_or_create(name="Booksource Distributors", defaults={"phone": "0700000000"})

@@ -53,6 +53,16 @@ class ProductViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "sku", "barcode"]
     ordering_fields = ["name", "selling_price", "quantity", "created_at"]
 
+    @transaction.atomic
+    def perform_create(self, serializer):
+        product = serializer.save()
+        if product.quantity:
+            StockMovement.objects.create(
+                product=product, movement_type="in", quantity=product.quantity,
+                reference=f"OPENING-{product.sku}", note="Opening stock",
+                created_by=self.request.user,
+            )
+
     @action(detail=False, methods=["get"])
     def low_stock(self, request):
         qs = self.get_queryset().filter(quantity__lte=F("reorder_level"))

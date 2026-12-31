@@ -1,3 +1,1 @@
-from django.contrib import admin
-
-# Register your models here.
+# Report endpoints are defined in the API app.
