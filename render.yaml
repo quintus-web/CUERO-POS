@@ -21,7 +21,7 @@ services:
         value: "False"
   - type: web
     name: jirani-pay-frontend
-    env: static
+    runtime: static
     buildCommand: cd frontend && npm install && npm run build
     staticPublishPath: frontend/dist
     routes:
