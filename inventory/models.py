@@ -26,6 +26,7 @@ class StockAdjustment(models.Model):
     previous_quantity = models.IntegerField()
     resulting_quantity = models.IntegerField()
     adjusted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField(unique=True, null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

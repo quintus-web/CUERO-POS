@@ -20,3 +20,6 @@ class StockAdjustmentAdmin(AuditedAdminMixin, admin.ModelAdmin):
     date_hierarchy = "created_at"
     readonly_fields = tuple(f.name for f in StockAdjustment._meta.fields)
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+

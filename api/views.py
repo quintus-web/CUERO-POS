@@ -8,6 +8,8 @@ from rest_framework import filters
 from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
+from django.db import IntegrityError
+from uuid import UUID
 
 from accounts.models import User
 from products.models import Category, Supplier, Product
@@ -290,16 +292,41 @@ class StockAdjustmentViewSet(AuditedModelViewSet):
     serializer_class = StockAdjustmentSerializer
     permission_classes = [RolePermission]
     filterset_fields = ["product", "adjustment_type"]
+    http_method_names = ["get", "post", "head", "options"]
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
         data = request.data
-        product = Product.objects.select_for_update().get(pk=data["product"])
-        adj_type = data["adjustment_type"]
-        qty = int(data["quantity"])
-        reason = data["reason"]
+        try:
+            request_id = UUID(str(data.get("request_id", "")))
+        except (TypeError, ValueError, AttributeError):
+            return Response({"request_id": "A valid request UUID is required."}, status=400)
+        try:
+            qty = int(data.get("quantity"))
+            product_id = int(data.get("product"))
+        except (TypeError, ValueError):
+            return Response({"detail": "A product and whole-number quantity are required."}, status=400)
+        adj_type = data.get("adjustment_type")
+        reason = str(data.get("reason", "")).strip()
         if qty <= 0:
             return Response({"detail": "quantity must be positive"}, status=400)
+        if adj_type not in dict(StockAdjustment.ADJUSTMENT_TYPES):
+            return Response({"adjustment_type": "Choose increase or decrease."}, status=400)
+        if not reason or len(reason) > 200:
+            return Response({"reason": "A reason of 1 to 200 characters is required."}, status=400)
+
+        existing = StockAdjustment.objects.filter(request_id=request_id).first()
+        if existing:
+            return Response(StockAdjustmentSerializer(existing).data, status=200)
+        try:
+            product = Product.objects.select_for_update().get(pk=product_id)
+        except Product.DoesNotExist:
+            return Response({"product": "Product not found."}, status=404)
+
+        # Recheck after taking the product lock so a retry can never apply twice.
+        existing = StockAdjustment.objects.filter(request_id=request_id).first()
+        if existing:
+            return Response(StockAdjustmentSerializer(existing).data, status=200)
         prev = product.quantity
         if adj_type == "increase":
             new_qty = prev + qty
@@ -309,8 +336,16 @@ class StockAdjustmentViewSet(AuditedModelViewSet):
                 return Response({"detail": "Cannot reduce below zero"}, status=400)
         product.quantity = new_qty
         product.save()
-        adj = StockAdjustment.objects.create(product=product, adjustment_type=adj_type, quantity=qty, reason=reason,
-                                             previous_quantity=prev, resulting_quantity=new_qty, adjusted_by=request.user)
+        try:
+            with transaction.atomic():
+                adj = StockAdjustment.objects.create(product=product, adjustment_type=adj_type, quantity=qty, reason=reason,
+                    previous_quantity=prev, resulting_quantity=new_qty, adjusted_by=request.user, request_id=request_id)
+        except IntegrityError:
+            existing = StockAdjustment.objects.filter(request_id=request_id).first()
+            if existing:
+                transaction.set_rollback(True)
+                return Response(StockAdjustmentSerializer(existing).data, status=200)
+            raise
         StockMovement.objects.create(product=product, movement_type="adjustment", quantity=qty if adj_type=="increase" else -qty,
                                      reference=str(adj.id), created_by=request.user, note=reason)
         AuditLog.objects.create(user=request.user, action="stock_adjusted", model_name=adj._meta.label,

@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../api";
 
 import { toast } from "sonner";
 
 export default function Expenses() {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ["expenses"], queryFn: () => (window as any).fetch("/api/expenses/", { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }).then((r:any)=>r.json()) });
+  const { data } = useQuery({ queryKey: ["expenses"], queryFn: api.expenses });
   const [form, setForm] = useState({ category: "other", description: "", amount: "", incurred_on: new Date().toISOString().slice(0,10) });
   async function save(e:any) {
     e.preventDefault();
-    await (window as any).fetch("/api/expenses/", { method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("token")}`}, body: JSON.stringify(form) });
-    toast.success("Expense saved");
-    setForm({ category:"other", description:"", amount:"", incurred_on: new Date().toISOString().slice(0,10) });
-    qc.invalidateQueries({ queryKey: ["expenses"] });
+    try {
+      await api.createExpense(form);
+      toast.success("Expense saved");
+      setForm({ category:"other", description:"", amount:"", incurred_on: new Date().toISOString().slice(0,10) });
+      qc.invalidateQueries({ queryKey: ["expenses"] });
+    } catch (error: any) { toast.error(error.response?.data?.detail || "Could not save expense."); }
   }
   return (
     <div className="space-y-4">

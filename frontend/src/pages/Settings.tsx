@@ -10,10 +10,12 @@ export default function SettingsPage() {
   const [value, setValue] = useState("");
   async function save(e:any) {
     e.preventDefault();
-    await (window as any).fetch("/api/settings/", { method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("token")}`}, body: JSON.stringify({ key, value }) });
-    toast.success("Saved");
-    setKey(""); setValue("");
-    qc.invalidateQueries({ queryKey: ["settings"] });
+    try {
+      await api.createSetting({ key, value });
+      toast.success("Saved");
+      setKey(""); setValue("");
+      qc.invalidateQueries({ queryKey: ["settings"] });
+    } catch (error: any) { toast.error(error.response?.data?.detail || "Could not save setting."); }
   }
   return (
     <div className="space-y-4">

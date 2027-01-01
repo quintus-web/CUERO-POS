@@ -8,6 +8,7 @@ from printing.models import PrintService, PrintJob
 from expenses.models import Expense
 from customers.models import Customer
 from purchasing.models import PurchaseOrder, PurchaseItem
+import uuid
 
 User = get_user_model()
 
@@ -40,10 +41,37 @@ class StockAdjustmentTests(TestCase):
         r = self.client.post("/api/auth/token/", {"username":"adm","password":"pass"}, format="json")
         self.client.credentials(HTTP_AUTHORIZATION="Bearer "+r.data["access"])
     def test_increase(self):
-        r = self.client.post("/api/stock-adjustments/", {"product":self.prod.id,"adjustment_type":"increase","quantity":3,"reason":"restock"}, format="json")
+        r = self.client.post("/api/stock-adjustments/", {"product":self.prod.id,"adjustment_type":"increase","quantity":3,"reason":"restock","request_id":str(uuid.uuid4())}, format="json")
         self.assertEqual(r.status_code, 201)
         self.prod.refresh_from_db()
         self.assertEqual(self.prod.quantity, 8)
+        listed = self.client.get("/api/products/")
+        self.assertEqual(next(p for p in listed.data["results"] if p["id"] == self.prod.id)["quantity"], 8)
+
+    def test_decrease_updates_product_and_movement_once_on_retry(self):
+        request_id = str(uuid.uuid4())
+        payload = {"product": self.prod.id, "adjustment_type": "decrease", "quantity": 2,
+                   "reason": "Damaged stock", "request_id": request_id}
+        first = self.client.post("/api/stock-adjustments/", payload, format="json")
+        retry = self.client.post("/api/stock-adjustments/", payload, format="json")
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(retry.status_code, 200, retry.data)
+        self.prod.refresh_from_db()
+        self.assertEqual(self.prod.quantity, 3)
+        self.assertEqual(StockAdjustment.objects.filter(request_id=request_id).count(), 1)
+        self.assertEqual(self.prod.movements.filter(reference=str(first.data["id"])).count(), 1)
+        self.assertEqual(self.prod.adjustments.get(request_id=request_id).resulting_quantity, 3)
+
+    def test_request_id_is_required_and_adjustments_are_immutable(self):
+        missing_id = self.client.post("/api/stock-adjustments/", {
+            "product": self.prod.id, "adjustment_type": "increase", "quantity": 1, "reason": "Count"}, format="json")
+        self.assertEqual(missing_id.status_code, 400)
+        created = self.client.post("/api/stock-adjustments/", {
+            "product": self.prod.id, "adjustment_type": "increase", "quantity": 1,
+            "reason": "Count", "request_id": str(uuid.uuid4())}, format="json")
+        self.assertEqual(created.status_code, 201)
+        changed = self.client.patch(f"/api/stock-adjustments/{created.data['id']}/", {"quantity": 10}, format="json")
+        self.assertEqual(changed.status_code, 405)
     def test_decrease_below_zero(self):
         r = self.client.post("/api/stock-adjustments/", {"product":self.prod.id,"adjustment_type":"decrease","quantity":100,"reason":"damage"}, format="json")
         self.assertEqual(r.status_code, 400)

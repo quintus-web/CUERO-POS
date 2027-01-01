@@ -90,6 +90,7 @@ class StockAdjustmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = StockAdjustment
         fields = "__all__"
+        read_only_fields = ["request_id"]
 
 
 class SaleItemSerializer(serializers.ModelSerializer):

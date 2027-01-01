@@ -6,16 +6,18 @@ import { toast } from "sonner";
 export default function Printing() {
   const qc = useQueryClient();
   const { data: services } = useQuery({ queryKey: ["printServices"], queryFn: api.printServices });
-  const { data: jobs } = useQuery({ queryKey: ["printJobs"], queryFn: () => (window as any).fetch("/api/print-jobs/", { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }).then((r:any)=>r.json()) });
+  const { data: jobs } = useQuery({ queryKey: ["printJobs"], queryFn: api.printJobs });
   const [form, setForm] = useState({ service: "", quantity: "1", unit_price: "", customer_name: "" });
   function selectService(s: any) { setForm({ ...form, service: s.id, unit_price: s.price_per_unit }); }
   async function save(e:any) {
     e.preventDefault();
     const qty = parseInt(form.quantity);
     const up = parseFloat(form.unit_price);
-    await (window as any).fetch("/api/print-jobs/", { method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("token")}`}, body: JSON.stringify({ service: parseInt(form.service), quantity: qty, unit_price: up, total: qty*up }) });
-    toast.success("Print job recorded");
-    qc.invalidateQueries({ queryKey: ["printJobs"] });
+    try {
+      await api.createPrintJob({ service: parseInt(form.service), quantity: qty, unit_price: up, total: qty*up });
+      toast.success("Print job recorded");
+      qc.invalidateQueries({ queryKey: ["printJobs"] });
+    } catch (error: any) { toast.error(error.response?.data?.detail || "Could not record print job."); }
   }
   return (
     <div className="space-y-4">

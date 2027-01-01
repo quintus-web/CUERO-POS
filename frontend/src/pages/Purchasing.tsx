@@ -5,21 +5,25 @@ import { toast } from "sonner";
 
 export default function Purchasing() {
   const qc = useQueryClient();
-  const { data: pos } = useQuery({ queryKey: ["purchaseOrders"], queryFn: () => (window as any).fetch("/api/purchase-orders/", { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }).then((r:any)=>r.json()) });
+  const { data: pos } = useQuery({ queryKey: ["purchaseOrders"], queryFn: api.purchaseOrders });
   const { data: suppliers } = useQuery({ queryKey: ["suppliers"], queryFn: api.suppliers });
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => api.products({ page_size: 200 }) });
   const [form, setForm] = useState({ supplier: "", product: "", quantity: "1", unit_cost: "" });
   async function createPO() {
-    const r = await (window as any).fetch("/api/purchase-orders/", { method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("token")}`}, body: JSON.stringify({ supplier: parseInt(form.supplier), status:"draft", created_by: 1, total_cost: 0 }) });
-    const po = await r.json();
-    await (window as any).fetch("/api/purchase-items/", { method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("token")}`}, body: JSON.stringify({ purchase_order: po.id, product: parseInt(form.product), quantity: parseInt(form.quantity), unit_cost: form.unit_cost, total_cost: parseInt(form.quantity)*parseFloat(form.unit_cost) }) });
-    toast.success("PO created");
-    qc.invalidateQueries({ queryKey: ["purchaseOrders"] });
+    try {
+      const po = await api.createPurchaseOrder({ supplier: parseInt(form.supplier), status:"draft", total_cost: 0 });
+      await api.createPurchaseItem({ purchase_order: po.id, product: parseInt(form.product), quantity: parseInt(form.quantity), unit_cost: form.unit_cost, total_cost: parseInt(form.quantity)*parseFloat(form.unit_cost) });
+      toast.success("PO created");
+      qc.invalidateQueries({ queryKey: ["purchaseOrders"] });
+    } catch (error: any) { toast.error(error.response?.data?.detail || "Could not create purchase order."); }
   }
   async function receive(id: number) {
-    await (window as any).fetch(`/api/purchase-orders/${id}/receive/`, { method:"POST", headers:{Authorization:`Bearer ${localStorage.getItem("token")}`} });
-    toast.success("Received");
-    qc.invalidateQueries({ queryKey: ["purchaseOrders"] });
+    try {
+      await api.receivePurchaseOrder(id);
+      toast.success("Received");
+      qc.invalidateQueries({ queryKey: ["purchaseOrders"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+    } catch (error: any) { toast.error(error.response?.data?.detail || "Could not receive purchase order."); }
   }
   return (
     <div className="space-y-4">

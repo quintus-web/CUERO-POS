@@ -9,10 +9,12 @@ export default function Customers() {
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
   async function save(e:any) {
     e.preventDefault();
-    await (window as any).fetch("/api/customers/", { method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("token")}`}, body: JSON.stringify(form) });
-    toast.success("Customer saved");
-    setForm({ name:"", phone:"", email:"" });
-    qc.invalidateQueries({ queryKey: ["customers"] });
+    try {
+      await api.createCustomer(form);
+      toast.success("Customer saved");
+      setForm({ name:"", phone:"", email:"" });
+      qc.invalidateQueries({ queryKey: ["customers"] });
+    } catch (error: any) { toast.error(error.response?.data?.detail || "Could not save customer."); }
   }
   return (
     <div className="space-y-4">
